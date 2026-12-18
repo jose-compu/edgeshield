@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="EdgeShield v0.8.0 — Edge-native security toolkit with rate limiting, bot detection, CSRF protection, and pluggable storage." />
+    <meta name="description" content="EdgeShield v0.9.0 — Edge-native security toolkit with rate limiting, bot detection, CSRF protection, and pluggable storage." />
     <title>EdgeShield · Documentation</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./assets/highlight/github.min.css" media="(prefers-color-scheme: light)" />
@@ -15,7 +15,7 @@
     <header class="site-header">
       <a class="site-header__brand" href="#overview">
         <img class="site-logo" src="./assets/logo.svg" alt="EdgeShield" width="236" height="72" />
-        <span class="site-header__version">v0.8.0</span>
+        <span class="site-header__version">v0.9.0</span>
       </a>
       <nav class="site-header__links" aria-label="External links">
         <a href="https://www.npmjs.com/package/edgeshield" target="_blank" rel="noopener noreferrer">npm</a>
@@ -344,7 +344,10 @@ const csrf = csrfGuard({
   mode: "double-submit",
   secret: process.env.CSRF_SECRET!,
   ttl: "1h",
-  ignorePaths: ["/api/webhooks/**"]
+  ignorePaths: ["/api/webhooks/**"],
+  onDecision: ({ result }) => {
+    // analytics: result.success, result.reason
+  }
 });
 
 const token = await csrf.generate(request);
@@ -695,7 +698,7 @@ const limiter = rateLimit({
 });</code></pre>
             </div>
             <h3>Analytics hooks</h3>
-            <p>Pass <code>onDecision</code> on <code>rateLimit</code> or <code>botGuard</code> to emit allow/deny events to your metrics backend.</p>
+            <p>Pass <code>onDecision</code> on <code>rateLimit</code>, <code>botGuard</code>, or <code>csrfGuard</code> to emit allow/deny events to your metrics backend.</p>
             <h3>Dark mode logo</h3>
             <p class="callout">The header logo uses a light-on-dark treatment under <code>prefers-color-scheme: dark</code> so contrast stays readable on the navy background. Favicon remains a high-contrast shield glyph.</p>
           </section>
@@ -707,6 +710,7 @@ const limiter = rateLimit({
               <li><strong>Presets:</strong> <code>presets.strict</code> / <code>presets.lenient</code> added; defaults for api/auth/page unchanged.</li>
               <li><strong>CSRF ignorePaths:</strong> <code>/hooks/**</code> matches <code>/hooks</code> and nested paths only (not <code>/hooks-extra</code>).</li>
               <li><strong>Upstash:</strong> <code>increment</code> uses REST pipeline (INCR+PEXPIRE); no Lua EVAL required.</li>
+              <li><strong>0.8 → 0.9:</strong> Optional <code>csrfGuard({ onDecision })</code> fires after <code>verify()</code> and <code>check()</code>.</li>
             </ul>
           </section>
 
@@ -741,7 +745,7 @@ npm run build && npm run test:deno</code></pre>
 
           <footer class="site-footer">
             <p>
-              EdgeShield v0.8.0 ·
+              EdgeShield v0.9.0 ·
               <a href="https://github.com/jose-compu/edgeshield/blob/main/LICENSE">MIT</a> ·
               <a href="https://github.com/jose-compu/edgeshield">GitHub</a> ·
               <a href="https://www.npmjs.com/package/edgeshield">npm</a>
