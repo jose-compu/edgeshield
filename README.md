@@ -177,6 +177,11 @@ const verify = await csrf.verify(request);
 if (!verify.valid) {
   return new Response("Forbidden", { status: 403 });
 }
+
+const check = await csrf.check(request);
+if (!check.success) {
+  return new Response("Forbidden", { status: check.status, headers: check.headers });
+}
 ```
 
 ## Vercel KV Adapter
@@ -324,7 +329,7 @@ Contract notes:
 - `set` TTL is in milliseconds; expired keys should behave as missing on `get`.
 - Rate limiting fail-opens by default when storage throws (`failOpen: true`).
 
-Reference implementations: `edgeshield/storage/memory`, `upstash`, `cloudflare-kv`, `vercel-kv`, `deno-kv`.
+Reference implementations: `edgeshield/storage/memory`, `upstash`, `cloudflare-kv`, `cloudflare-rate-limit`, `vercel-kv`, `deno-kv`.
 
 All adapters run through a shared conformance suite in CI (`test/storage/adapterConformance.test.ts`).
 
@@ -470,6 +475,7 @@ npm publish --access public
 - [Code of Conduct](./CODE_OF_CONDUCT.md) — our community standards
 - [Security Policy](./SECURITY.md) — how to report vulnerabilities
 - [Good First Issues](https://github.com/jose-compu/edgeshield/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22) — starter tasks for new contributors
+
 ## Adopters
 
 Using EdgeShield in production? We'd love to hear from you! To add your project to this list, open a PR adding a row to the table below:
@@ -479,6 +485,7 @@ Using EdgeShield in production? We'd love to hear from you! To add your project 
 | <!-- Add your project here --> | | |
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines on how to submit your entry.
+
 ## Good First Issues
 
 New to EdgeShield? We welcome first-time contributors! A good first contribution here usually involves:
