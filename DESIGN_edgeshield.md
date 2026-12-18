@@ -394,6 +394,10 @@ const pageShield = presets.page({ storage, mode: "detect" });
 **v0.3.0** — CSRF module + Hono middleware + Vercel KV adapter
 **v0.4.0** — Presets, Deno KV adapter, challenge mode, multi-runtime CI
 **v0.5.0** — Token bucket and leaky bucket algorithms
+**v0.6.0** — retryAfterSeconds and blockedResponse
+**v0.7.0** — multiTier, analytics hooks, framework middleware
+**v0.8.0** — Miniflare Cloudflare KV tests
+**v0.9.0** — CSRF analytics hooks and pre-1.0 API alignment
 **v1.0.0** — Stable API, full docs site, all adapters battle-tested
 
 ---

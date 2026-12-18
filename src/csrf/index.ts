@@ -11,24 +11,31 @@ import { verifyOrigin } from "./origin-check";
 export type CsrfMode = "double-submit" | "origin-check";
 export type CsrfReason = "missing_token" | "expired" | "mismatch" | "origin_mismatch" | "valid";
 
+export interface CsrfGuardResult {
+  success: boolean;
+  status: 200 | 403;
+  reason: CsrfReason;
+  headers: Headers;
+}
+
+export type CsrfDecisionHook = (event: {
+  request: Request;
+  result: CsrfGuardResult;
+}) => void | Promise<void>;
+
 export interface CsrfGuardConfig {
   mode?: CsrfMode;
   secret: string;
   ttl?: DurationString;
   cookie?: CsrfCookieOptions;
   ignorePaths?: string[];
+  /** Optional analytics hook invoked after every CSRF decision. */
+  onDecision?: CsrfDecisionHook;
 }
 
 export interface CsrfVerifyResult {
   valid: boolean;
   reason: CsrfReason;
-}
-
-export interface CsrfGuardResult {
-  success: boolean;
-  status: 200 | 403;
-  reason: CsrfReason;
-  headers: Headers;
 }
 
 function methodNeedsCsrf(method: string): boolean {
@@ -60,6 +67,20 @@ export function csrfGuard(config: CsrfGuardConfig) {
   };
   const ignorePaths = config.ignorePaths ?? [];
 
+  const toGuardResult = (verify: CsrfVerifyResult): CsrfGuardResult => {
+    const headers = new Headers();
+    if (!verify.valid) {
+      return { success: false, status: 403, reason: verify.reason, headers };
+    }
+    return { success: true, status: 200, reason: "valid", headers };
+  };
+
+  const emit = async (request: Request, result: CsrfGuardResult): Promise<void> => {
+    if (config.onDecision) {
+      await config.onDecision({ request, result });
+    }
+  };
+
   const verifyRequest = async (request: Request): Promise<CsrfVerifyResult> => {
     const url = new URL(request.url);
     if (!methodNeedsCsrf(request.method) || pathIgnored(url.pathname, ignorePaths)) {
@@ -78,14 +99,15 @@ export function csrfGuard(config: CsrfGuardConfig) {
       void request;
       return generateDoubleSubmitToken(config.secret, ttlMs);
     },
-    verify: verifyRequest,
-    async check(request: Request): Promise<CsrfGuardResult> {
+    async verify(request: Request): Promise<CsrfVerifyResult> {
       const verify = await verifyRequest(request);
-      const headers = new Headers();
-      if (!verify.valid) {
-        return { success: false, status: 403, reason: verify.reason, headers };
-      }
-      return { success: true, status: 200, reason: "valid", headers };
+      await emit(request, toGuardResult(verify));
+      return verify;
+    },
+    async check(request: Request): Promise<CsrfGuardResult> {
+      const result = toGuardResult(await verifyRequest(request));
+      await emit(request, result);
+      return result;
     },
     buildCookie(token: string): string {
       return buildCsrfCookie(token, cookie, ttlMs);
