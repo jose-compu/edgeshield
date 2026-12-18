@@ -8,12 +8,31 @@
     {
       "path": "edgeshield",
       "description": "Core types and re-exports",
-      "symbols": ["StorageAdapter", "rateLimit", "botGuard", "csrfGuard", "presets"]
+      "symbols": [
+        "StorageAdapter",
+        "rateLimit",
+        "multiTier",
+        "botGuard",
+        "csrfGuard",
+        "cloudflareRateLimit",
+        "createSvelteKitHandle",
+        "createAstroMiddleware",
+        "presets"
+      ]
     },
     {
       "path": "edgeshield/ratelimit",
       "description": "Rate limiting guards",
-      "symbols": ["rateLimit", "slidingWindow", "fixedWindow", "tokenBucket", "leakyBucket", "retryAfterSeconds", "blockedResponse"]
+      "symbols": [
+        "rateLimit",
+        "multiTier",
+        "slidingWindow",
+        "fixedWindow",
+        "tokenBucket",
+        "leakyBucket",
+        "retryAfterSeconds",
+        "blockedResponse"
+      ]
     },
     {
       "path": "edgeshield/bot",
@@ -23,7 +42,7 @@
     {
       "path": "edgeshield/csrf",
       "description": "CSRF protection",
-      "symbols": ["csrfGuard", "verifyOrigin", "onDecision"]
+      "symbols": ["csrfGuard", "verifyOrigin", "CsrfGuardResult", "CsrfDecisionHook"]
     },
     {
       "path": "edgeshield/storage/memory",
@@ -39,6 +58,11 @@
       "path": "edgeshield/storage/cloudflare-kv",
       "description": "Cloudflare Workers KV adapter",
       "symbols": ["cloudflareKV"]
+    },
+    {
+      "path": "edgeshield/storage/cloudflare-rate-limit",
+      "description": "Cloudflare Rate Limiting binding adapter",
+      "symbols": ["cloudflareRateLimit"]
     },
     {
       "path": "edgeshield/storage/vercel-kv",
@@ -66,9 +90,19 @@
       "symbols": ["shield", "runGuards"]
     },
     {
+      "path": "edgeshield/middleware/sveltekit",
+      "description": "SvelteKit handle helper",
+      "symbols": ["createSvelteKitHandle"]
+    },
+    {
+      "path": "edgeshield/middleware/astro",
+      "description": "Astro middleware helper",
+      "symbols": ["createAstroMiddleware"]
+    },
+    {
       "path": "edgeshield/presets",
       "description": "Composite configuration presets",
-      "symbols": ["presets", "apiShield", "authShield", "pageShield", "api", "auth", "page"]
+      "symbols": ["presets", "apiShield", "authShield", "pageShield", "api", "auth", "page", "strict", "lenient"]
     }
   ],
   "guards": [
@@ -87,10 +121,11 @@
     },
     {
       "name": "csrfGuard",
-      "method": "verify(request)",
-      "returns": "CsrfVerifyResult",
+      "method": "verify(request) | check(request)",
+      "returns": "CsrfVerifyResult | CsrfGuardResult",
       "blockedStatus": 403,
-      "modes": ["double-submit", "origin-check"]
+      "modes": ["double-submit", "origin-check"],
+      "hooks": ["onDecision"]
     }
   ],
   "storageContract": {

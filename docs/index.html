@@ -88,7 +88,7 @@
               </article>
               <article class="card">
                 <h3>Storage-agnostic</h3>
-                <p>Memory, Upstash, Cloudflare KV, Vercel KV, and Deno KV adapters with a shared conformance suite in CI.</p>
+                <p>Memory, Upstash, Cloudflare KV / Rate Limit binding, Vercel KV, and Deno KV adapters with a shared conformance suite in CI.</p>
               </article>
             </div>
           </section>
@@ -158,8 +158,8 @@ if (!result.success) {
                   </tr>
                   <tr>
                     <td>Cloudflare Workers</td>
-                    <td>—</td>
-                    <td><code>cloudflareKV</code> adapter</td>
+                    <td><span class="tag">miniflare</span></td>
+                    <td>KV adapter + rate-limit against real KV (workerd)</td>
                   </tr>
                   <tr>
                     <td>Vercel Edge</td>
@@ -330,7 +330,7 @@ if (!result.success && result.body) {
             </div>
             <div class="callout">
               <strong>Middleware integration</strong>
-              Next.js and Hono middleware return the HTML challenge page automatically when <code>body</code> is present on the guard result.
+              Next.js, Hono, SvelteKit, Astro, and generic middleware return the HTML challenge page automatically when <code>body</code> is present on the guard result.
             </div>
           </section>
 
@@ -356,8 +356,14 @@ const cookie = csrf.buildCookie(token);
 const verify = await csrf.verify(request);
 if (!verify.valid) {
   return new Response("Forbidden", { status: 403 });
+}
+
+const check = await csrf.check(request);
+if (!check.success) {
+  return new Response("Forbidden", { status: check.status, headers: check.headers });
 }</code></pre>
             </div>
+            <p><code>onDecision</code> runs after both <code>verify()</code> and <code>check()</code>. <code>check()</code> returns a <code>CsrfGuardResult</code> (<code>success</code>, <code>status</code>, <code>reason</code>, <code>headers</code>) so middleware can treat CSRF like the other guards.</p>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -428,6 +434,20 @@ const protect = shield(
 const blocked = await protect(request);
 if (blocked) return blocked;</code></pre>
             </div>
+
+            <h3>SvelteKit and Astro</h3>
+            <div class="code-block">
+              <pre><code class="language-typescript">import { createSvelteKitHandle } from "edgeshield/middleware/sveltekit";
+import { createAstroMiddleware } from "edgeshield/middleware/astro";
+
+export const handle = createSvelteKitHandle(
+  rateLimit({ storage, algorithm: slidingWindow(100, "15m") })
+);
+
+export const onRequest = createAstroMiddleware(
+  rateLimit({ storage, algorithm: slidingWindow(100, "15m") })
+);</code></pre>
+            </div>
           </section>
 
           <section id="presets" class="section">
@@ -443,6 +463,8 @@ const storage = memory();
 const apiLimiter = presets.api({ storage, limit: 100, window: "15m" });
 const authLimiter = presets.auth({ storage });
 const pageLimiter = presets.page({ storage });
+const strictLimiter = presets.strict({ storage }); // 20 / 15m
+const lenientLimiter = presets.lenient({ storage }); // 1000 / 1m
 
 // Composite shields (rate limit + bot + optional CSRF)
 const apiShield = presets.apiShield({
@@ -481,6 +503,16 @@ const pageShield = presets.pageShield({ storage });</code></pre>
                     <td>Rate limit</td>
                   </tr>
                   <tr>
+                    <td><code>strict</code></td>
+                    <td>20 / 15m</td>
+                    <td>Rate limit</td>
+                  </tr>
+                  <tr>
+                    <td><code>lenient</code></td>
+                    <td>1000 / 1m</td>
+                    <td>Rate limit</td>
+                  </tr>
+                  <tr>
                     <td><code>apiShield</code></td>
                     <td>100 / 15m</td>
                     <td>Rate limit + bot block + optional CSRF</td>
@@ -509,6 +541,21 @@ const pageShield = presets.pageShield({ storage });</code></pre>
               <pre><code class="language-typescript">import { cloudflareKV } from "edgeshield/storage/cloudflare-kv";
 
 const storage = cloudflareKV({ binding: env.EDGE_KV, prefix: "edgeshield" });</code></pre>
+            </div>
+
+            <h3>Cloudflare Rate Limiting binding</h3>
+            <div class="code-block">
+              <pre><code class="language-typescript">import { cloudflareRateLimit } from "edgeshield/storage/cloudflare-rate-limit";
+import { rateLimit, slidingWindow } from "edgeshield/ratelimit";
+
+const storage = cloudflareRateLimit(env.EDGE_RATE_LIMITER, {
+  limit: 100,
+  windowMs: 60_000
+});
+const limiter = rateLimit({
+  storage,
+  algorithm: slidingWindow(100, "1m")
+});</code></pre>
             </div>
 
             <h3>Vercel KV</h3>
@@ -586,7 +633,7 @@ export function createMyAdapter(client: MyKVClient): StorageAdapter {
                   </tr>
                   <tr>
                     <td><code>edgeshield/ratelimit</code></td>
-                    <td><code>rateLimit</code>, <code>slidingWindow</code>, <code>fixedWindow</code>, <code>tokenBucket</code>, <code>leakyBucket</code>, <code>retryAfterSeconds</code>, <code>blockedResponse</code></td>
+                    <td><code>rateLimit</code>, <code>multiTier</code>, <code>slidingWindow</code>, <code>fixedWindow</code>, <code>tokenBucket</code>, <code>leakyBucket</code>, <code>retryAfterSeconds</code>, <code>blockedResponse</code></td>
                   </tr>
                   <tr>
                     <td><code>edgeshield/bot</code></td>
@@ -594,19 +641,19 @@ export function createMyAdapter(client: MyKVClient): StorageAdapter {
                   </tr>
                   <tr>
                     <td><code>edgeshield/csrf</code></td>
-                    <td><code>csrfGuard</code>, <code>verifyOrigin</code></td>
+                    <td><code>csrfGuard</code>, <code>verifyOrigin</code>, <code>CsrfGuardResult</code>, <code>CsrfDecisionHook</code></td>
                   </tr>
                   <tr>
                     <td><code>edgeshield/storage/*</code></td>
-                    <td><code>memory</code>, <code>upstash</code>, <code>cloudflareKV</code>, <code>vercelKV</code>, <code>denoKV</code></td>
+                    <td><code>memory</code>, <code>upstash</code>, <code>cloudflareKV</code>, <code>cloudflareRateLimit</code>, <code>vercelKV</code>, <code>denoKV</code></td>
                   </tr>
                   <tr>
                     <td><code>edgeshield/middleware/*</code></td>
-                    <td><code>createMiddleware</code>, <code>edgeshield</code>, <code>shield</code></td>
+                    <td><code>createMiddleware</code>, <code>edgeshield</code>, <code>shield</code>, <code>createSvelteKitHandle</code>, <code>createAstroMiddleware</code></td>
                   </tr>
                   <tr>
                     <td><code>edgeshield/presets</code></td>
-                    <td><code>presets.api</code>, <code>apiShield</code>, <code>authShield</code>, <code>pageShield</code></td>
+                    <td><code>presets.api</code>, <code>strict</code>, <code>lenient</code>, <code>apiShield</code>, <code>authShield</code>, <code>pageShield</code></td>
                   </tr>
                 </tbody>
               </table>
@@ -716,13 +763,13 @@ const limiter = rateLimit({
 
           <section id="changelog" class="section">
             <h2>Changelog</h2>
-            <p>Full history lives in the repository <a href="https://github.com/jose-compu/edgeshield/blob/main/CHANGELOG.md">CHANGELOG.md</a>. Site version badge tracks the latest published line on npm.</p>
+            <p>Full history lives in the repository <a href="https://github.com/jose-compu/edgeshield/blob/main/CHANGELOG.md">CHANGELOG.md</a>. This site documents <strong>v0.9.0</strong>: CSRF <code>onDecision</code> on <code>verify()</code> and <code>check()</code>, plus the 0.7–0.9 public API (middleware, presets, adapters, hooks).</p>
           </section>
 
           <section id="development" class="section">
             <h2>Development</h2>
             <div class="code-block">
-              <pre><code class="language-bash"># Run tests (181+ vitest + Deno smoke)
+              <pre><code class="language-bash"># Run tests (227 vitest + Deno smoke)
 npm test
 
 # Coverage
@@ -739,7 +786,8 @@ npm run docs:serve
 
 # Multi-runtime
 npm run test:bun
-npm run build && npm run test:deno</code></pre>
+npm run build && npm run test:deno
+npm run test:miniflare</code></pre>
             </div>
           </section>
 
