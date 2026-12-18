@@ -242,6 +242,20 @@ describe("csrfGuard", () => {
     expect(result.reason).toBe("origin_mismatch");
   });
 
+  it("invokes onDecision for verify() and check()", async () => {
+    const events: string[] = [];
+    const guard = csrfGuard({
+      secret: SECRET,
+      onDecision: ({ result }) => {
+        events.push(`${result.success}:${result.reason}`);
+      }
+    });
+
+    await guard.verify(new Request("https://example.com/form", { method: "GET" }));
+    await guard.check(new Request("https://example.com/form", { method: "POST" }));
+    expect(events).toEqual(["true:valid", "false:missing_token"]);
+  });
+
   it("check() returns middleware-compatible result", async () => {
     const guard = csrfGuard({ secret: SECRET });
     const blocked = await guard.check(

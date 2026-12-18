@@ -11,7 +11,7 @@
 
 Edge-native security toolkit for modern TypeScript runtimes.
 
-Current release scope: `v0.6.0` adds `retryAfterSeconds` and a public `blockedResponse` helper.
+Current release scope: `v0.9.0` adds CSRF `onDecision` analytics hooks and completes the pre-1.0 public API surface.
 
 **Documentation:** [jose-compu.github.io/edgeshield](https://jose-compu.github.io/edgeshield/) (source on the [`docs`](https://github.com/jose-compu/edgeshield/tree/docs/docs) branch)
 
@@ -164,7 +164,10 @@ const csrf = csrfGuard({
   mode: "double-submit",
   secret: process.env.CSRF_SECRET!,
   ttl: "1h",
-  ignorePaths: ["/api/webhooks/**"]
+  ignorePaths: ["/api/webhooks/**"],
+  onDecision: ({ result }) => {
+    // analytics: result.success, result.reason
+  }
 });
 
 const token = await csrf.generate(request);
@@ -197,6 +200,37 @@ const storage = denoKV({ kv, prefix: "edgeshield" });
 ```
 
 Requires Deno 1.32+ or Deno Deploy with the `Deno.openKv()` API available.
+
+## Cloudflare Rate Limiting Adapter
+
+```ts
+import { cloudflareRateLimit } from "edgeshield/storage/cloudflare-rate-limit";
+import { rateLimit, slidingWindow } from "edgeshield/ratelimit";
+
+const storage = cloudflareRateLimit(env.EDGE_RATE_LIMITER, {
+  limit: 100,
+  windowMs: 60_000
+});
+const limiter = rateLimit({
+  storage,
+  algorithm: slidingWindow(100, "1m")
+});
+```
+
+## SvelteKit And Astro Middleware
+
+```ts
+import { createSvelteKitHandle } from "edgeshield/middleware/sveltekit";
+import { createAstroMiddleware } from "edgeshield/middleware/astro";
+
+export const handle = createSvelteKitHandle(
+  rateLimit({ storage, algorithm: slidingWindow(100, "15m") })
+);
+
+export const onRequest = createAstroMiddleware(
+  rateLimit({ storage, algorithm: slidingWindow(100, "15m") })
+);
+```
 
 ## Hono Middleware
 
@@ -364,7 +398,7 @@ const limiter = rateLimit({
 - Multi-tier rate limiting (`multiTier` + `onDecision` analytics hooks)
 - Bot detection (`detect`, `block`, and `challenge` modes) with crawler/CLI UA signals
 - Sloth VDF challenge support for suspicious bot traffic
-- CSRF protection (`double-submit` and `origin-check`)
+- CSRF protection (`double-submit` and `origin-check`) with `onDecision` analytics hooks
 - Memory, Upstash (pipeline INCR+PEXPIRE), Cloudflare KV / Rate Limit binding, Vercel KV, Deno KV
 - Next.js, Hono, SvelteKit, Astro, and generic middleware helpers
 - Configuration presets (`api` / `auth` / `page` / `strict` / `lenient`) and composite shields
@@ -394,6 +428,10 @@ Note: the table reflects the full product vision across roadmap versions.
 - `v0.3.0` — CSRF module + Hono middleware + Vercel KV adapter
 - `v0.4.0` — Challenge mode, generic middleware, presets, Deno KV adapter, conformance suite, multi-runtime CI
 - `v0.5.0` — Token bucket and leaky bucket algorithms
+- `v0.6.0` — `retryAfterSeconds` and public `blockedResponse`
+- `v0.7.0` — `multiTier`, analytics hooks, presets, SvelteKit/Astro middleware, Cloudflare Rate Limiting adapter
+- `v0.8.0` — Miniflare / workerd CI for the Cloudflare KV adapter
+- `v0.9.0` — CSRF `onDecision` hooks and pre-1.0 API/docs alignment
 - `v1.0.0` — Stable API, full docs site, all adapters battle-tested
 
 ## Build And Test
